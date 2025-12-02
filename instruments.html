@@ -8,7 +8,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>View Instruments - Room 251</title>
+    <title>View Instruments - Zhang Lab</title>
 
     <style>
 
@@ -774,7 +774,7 @@
 
             <div class="header-content">
 
-                <h1>🥛 Room 251</h1>
+                <h1>🥛 Zhang Lab</h1>
 
                 <p>Instrument Reservation System</p>
 
@@ -846,7 +846,7 @@
 
         <footer>
 
-            <p>&copy; 2025 Room 251 All rights reserved.</p>
+            <p>&copy; 2025 Zhang Lab. All rights reserved.</p>
 
         </footer>
 
@@ -856,11 +856,11 @@
 
     <!-- Supabase Configuration -->
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="supabase-config.js"></script>
 
     <!-- Supabase Client Library -->
 
-    <script src="supabase-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 
     <!-- Storage abstraction (must come after Supabase) -->
 
@@ -914,13 +914,13 @@
 
         const instruments = [
 
-            // Particle Analysis
+            // Analysis
 
             {
 
-                name: 'HPLC 1260 infinity',
+                name: 'Agilent HPLC 1260 infinity',
 
-                icon: 'mastersizer-icon.JPEG',
+                icon: 'HPLC.JPEG',
 
                 category: 'Analysis'
 
@@ -928,15 +928,16 @@
 
             {
 
-                name: 'Agilent GC-FID 7890B',
+                name: 'Agilent 7890B GC-FID',
 
-                icon: 'zetasizer-ultra-icon.JPEG',
+                icon: 'GC-FID.JPEG',
 
                 category: 'Analysis'
 
             },
-    ];
+        ];
 
+        
         // Store all instruments data for filtering
 
         let allInstrumentsData = [];
@@ -1392,6 +1393,17 @@
 </body>
 
 </html>
+
+
+
+
+
+
+
+
+
+
+
 
 
 

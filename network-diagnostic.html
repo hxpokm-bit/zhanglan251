@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Connection Diagnostic</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-result {
+            background: white;
+            padding: 20px;
+            margin: 15px 0;
+            border-radius: 8px;
+            border-left: 4px solid #ccc;
+        }
+        .test-result.success {
+            border-left-color: #28a745;
+            background: #d4edda;
+        }
+        .test-result.error {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+        .test-result.warning {
+            border-left-color: #ffc107;
+            background: #fff3cd;
+        }
+        .test-result.info {
+            border-left-color: #17a2b8;
+            background: #d1ecf1;
+        }
+        pre {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        .fix-steps {
+            background: #e7f3ff;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        .fix-steps ol {
+            margin: 10px 0;
+            padding-left: 25px;
+        }
+        .fix-steps li {
+            margin: 5px 0;
+        }
+        code {
+            background: #f4f4f4;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>🌐 Network Connection Diagnostic</h1>
+    <p>This page will test your internet connection and identify why HTML files might not be connecting to external resources.</p>
+    
+    <div id="results"></div>
+
+    <script>
+        const resultsDiv = document.getElementById('results');
+        
+        function addResult(title, message, type = 'info') {
+            const div = document.createElement('div');
+            div.className = `test-result ${type}`;
+            div.innerHTML = `<h3>${title}</h3><pre>${message}</pre>`;
+            resultsDiv.appendChild(div);
+        }
+
+        async function runDiagnostics() {
+            // Test 1: Check protocol
+            const protocol = window.location.protocol;
+            const isFileProtocol = protocol === 'file:';
+            const isHttpProtocol = protocol === 'http:' || protocol === 'https:';
+            
+            addResult(
+                'Test 1: Page Protocol',
+                `Current protocol: ${protocol}\n` +
+                `Is file://: ${isFileProtocol}\n` +
+                `Is http/https: ${isHttpProtocol}`,
+                isFileProtocol ? 'error' : (isHttpProtocol ? 'success' : 'warning')
+            );
+
+            if (isFileProtocol) {
+                addResult(
+                    '⚠️ CRITICAL ISSUE: File Protocol Detected',
+                    `You are opening this file directly from your computer (file:// protocol).\n\n` +
+                    `Browsers BLOCK external internet requests when using file:// protocol for security reasons.\n\n` +
+                    `This means:\n` +
+                    `- CDN scripts (like Supabase library) cannot load\n` +
+                    `- API calls to Supabase will fail\n` +
+                    `- External resources are blocked\n\n` +
+                    `SOLUTION: You MUST use a local web server!`,
+                    'error'
+                );
+                
+                const fixDiv = document.createElement('div');
+                fixDiv.className = 'test-result warning';
+                fixDiv.innerHTML = `
+                    <h3>🔧 How to Fix: Use a Local Web Server</h3>
+                    <div class="fix-steps">
+                        <p><strong>Option 1: Use the provided script (Windows)</strong></p>
+                        <ol>
+                            <li>Double-click <code>start-server.bat</code> in your project folder</li>
+                            <li>Wait for "Serving HTTP on 0.0.0.0 port 8000" message</li>
+                            <li>Open browser and go to: <code>http://localhost:8000/network-diagnostic.html</code></li>
+                        </ol>
+                        <p><strong>Option 2: Manual Python server</strong></p>
+                        <ol>
+                            <li>Open Command Prompt or PowerShell</li>
+                            <li>Navigate to your project folder: <code>cd "C:\\Yan\\Project_reserve"</code></li>
+                            <li>Run: <code>py -m http.server 8000</code></li>
+                            <li>Open browser: <code>http://localhost:8000/network-diagnostic.html</code></li>
+                        </ol>
+                        <p><strong>Option 3: Use VS Code Live Server extension</strong></p>
+                        <ol>
+                            <li>Install "Live Server" extension in VS Code</li>
+                            <li>Right-click on any HTML file</li>
+                            <li>Select "Open with Live Server"</li>
+                        </ol>
+                    </div>
+                `;
+                resultsDiv.appendChild(fixDiv);
+            }
+
+            // Test 2: Check if online
+            const isOnline = navigator.onLine;
+            addResult(
+                'Test 2: Browser Online Status',
+                `navigator.onLine: ${isOnline}\n` +
+                `Note: This is not always accurate - we'll test actual connections below.`,
+                isOnline ? 'success' : 'warning'
+            );
+
+            // Test 3: Test CDN connection (jsdelivr)
+            addResult('Test 3: Testing CDN Connection...', 'Attempting to load Supabase library from CDN...', 'info');
+            
+            try {
+                const cdnTest = await fetch('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js', {
+                    method: 'HEAD',
+                    mode: 'no-cors' // This will work even with CORS restrictions
+                });
+                addResult(
+                    'Test 3: CDN Connection (jsdelivr.net)',
+                    '✅ CDN is reachable!\n' +
+                    `Status: ${cdnTest.status || 'OK (no-cors mode)'}\n` +
+                    `URL: https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js`,
+                    'success'
+                );
+            } catch (cdnError) {
+                addResult(
+                    'Test 3: CDN Connection (jsdelivr.net)',
+                    `❌ Cannot reach CDN!\n\n` +
+                    `Error: ${cdnError.message}\n\n` +
+                    `Possible causes:\n` +
+                    `1. No internet connection\n` +
+                    `2. Firewall blocking jsdelivr.net\n` +
+                    `3. Corporate network blocking CDN\n` +
+                    `4. DNS issues\n\n` +
+                    `Try:\n` +
+                    `- Check your internet connection\n` +
+                    `- Try accessing https://cdn.jsdelivr.net in your browser\n` +
+                    `- Check firewall/antivirus settings`,
+                    'error'
+                );
+            }
+
+            // Test 4: Test Supabase API endpoint
+            const SUPABASE_URL = 'https://ermkgvzfehlaaoktxndv.supabase.co';
+            addResult('Test 4: Testing Supabase API...', 'Attempting to reach Supabase API endpoint...', 'info');
+            
+            try {
+                const supabaseTest = await fetch(`${SUPABASE_URL}/rest/v1/`, {
+                    method: 'HEAD',
+                    headers: {
+                        'apikey': 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVybWtndnpmZWhsYWFva3R4bmR2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQwMjk2MzYsImV4cCI6MjA3OTYwNTYzNn0.4WBtLgvjVeOgrznXkQa7W6aa4vFWgBvd3gIPXoIrVRI',
+                        'Authorization': 'Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVybWtndnpmZWhsYWFva3R4bmR2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQwMjk2MzYsImV4cCI6MjA3OTYwNTYzNn0.4WBtLgvjVeOgrznXkQa7W6aa4vFWgBvd3gIPXoIrVRI'
+                    }
+                });
+                
+                if (supabaseTest.ok || supabaseTest.status < 500) {
+                    addResult(
+                        'Test 4: Supabase API Connection',
+                        `✅ Supabase API is reachable!\n` +
+                        `Status: ${supabaseTest.status}\n` +
+                        `URL: ${SUPABASE_URL}\n\n` +
+                        `Your Supabase project appears to be active.`,
+                        'success'
+                    );
+                } else {
+                    addResult(
+                        'Test 4: Supabase API Connection',
+                        `⚠️ Supabase API responded with error status\n` +
+                        `Status: ${supabaseTest.status}\n` +
+                        `URL: ${SUPABASE_URL}\n\n` +
+                        `This might indicate:\n` +
+                        `- Project is paused (check Supabase Dashboard)\n` +
+                        `- Authentication issue\n` +
+                        `- CORS configuration needed`,
+                        'warning'
+                    );
+                }
+            } catch (supabaseError) {
+                let errorMsg = `❌ Cannot reach Supabase API!\n\n`;
+                errorMsg += `Error: ${supabaseError.message}\n\n`;
+                
+                if (supabaseError.message.includes('Failed to fetch') || supabaseError.message.includes('NetworkError')) {
+                    errorMsg += `This is likely a network/CORS issue.\n\n`;
+                    errorMsg += `If you're using file:// protocol, this is expected.\n`;
+                    errorMsg += `If you're using http://localhost, you need to:\n`;
+                    errorMsg += `1. Go to Supabase Dashboard → Settings → API\n`;
+                    errorMsg += `2. Add http://localhost:8000 to CORS configuration\n`;
+                    errorMsg += `3. Save and try again\n\n`;
+                } else {
+                    errorMsg += `Possible causes:\n`;
+                    errorMsg += `- No internet connection\n`;
+                    errorMsg += `- Supabase project is paused\n`;
+                    errorMsg += `- Firewall blocking the connection\n`;
+                    errorMsg += `- Wrong Supabase URL\n`;
+                }
+                
+                addResult('Test 4: Supabase API Connection', errorMsg, 'error');
+            }
+
+            // Test 5: Check if Supabase script can load
+            if (!isFileProtocol) {
+                addResult('Test 5: Loading Supabase Library...', 'Attempting to load Supabase library from CDN...', 'info');
+                
+                return new Promise((resolve) => {
+                    const script = document.createElement('script');
+                    script.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+                    script.onload = () => {
+                        addResult(
+                            'Test 5: Supabase Library Load',
+                            `✅ Supabase library loaded successfully!\n` +
+                            `window.supabase type: ${typeof window.supabase}\n` +
+                            `createClient available: ${typeof window.supabase?.createClient === 'function'}`,
+                            'success'
+                        );
+                        resolve();
+                    };
+                    script.onerror = () => {
+                        addResult(
+                            'Test 5: Supabase Library Load',
+                            `❌ Failed to load Supabase library from CDN!\n\n` +
+                            `Possible causes:\n` +
+                            `- CDN is blocked\n` +
+                            `- Network issue\n` +
+                            `- Firewall blocking the request\n\n` +
+                            `Try:\n` +
+                            `- Check browser console for errors\n` +
+                            `- Check network tab in browser DevTools\n` +
+                            `- Verify internet connection`,
+                            'error'
+                        );
+                        resolve();
+                    };
+                    document.head.appendChild(script);
+                });
+            } else {
+                addResult(
+                    'Test 5: Supabase Library Load',
+                    '⏭️ Skipped (file:// protocol blocks external scripts)',
+                    'warning'
+                );
+            }
+
+            // Summary
+            setTimeout(() => {
+                const summaryDiv = document.createElement('div');
+                summaryDiv.className = 'test-result info';
+                summaryDiv.style.marginTop = '30px';
+                
+                let summary = '<h3>📋 Summary</h3>\n\n';
+                
+                if (isFileProtocol) {
+                    summary += '🔴 MAIN ISSUE: You are using file:// protocol\n\n';
+                    summary += '✅ SOLUTION: Use a local web server (see instructions above)\n\n';
+                    summary += 'Once you use http://localhost:8000, all external resources will work!';
+                } else {
+                    summary += '✅ Protocol: Using http/https (good!)\n\n';
+                    summary += 'If you still have connection issues:\n';
+                    summary += '1. Check browser console for specific errors\n';
+                    summary += '2. Check network tab in DevTools (F12)\n';
+                    summary += '3. Verify Supabase project is active in dashboard\n';
+                    summary += '4. Check CORS settings in Supabase Dashboard';
+                }
+                
+                summaryDiv.innerHTML = `<pre>${summary}</pre>`;
+                resultsDiv.appendChild(summaryDiv);
+            }, 2000);
+        }
+
+        // Run diagnostics when page loads
+        window.addEventListener('load', () => {
+            runDiagnostics();
+        });
+    </script>
+</body>
+</html>
+
+

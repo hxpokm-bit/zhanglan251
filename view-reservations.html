@@ -10,7 +10,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>My Reservations - Room 251</title>
+    <title>My Reservations - Zhang Lab</title>
 
     <style>
 
@@ -752,14 +752,17 @@
 
     </style>
 
-<!-- 1. 先加载 Supabase 官方 JS 库（一定要放在最前） -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <!-- Supabase Configuration -->
 
-<!-- 2. 再加载你的 Supabase 配置（里边用 supabase.createClient） -->
-<script src="supabase-config.js"></script>
+    <script src="supabase-config.js"></script>
 
-<!-- 3. 最后加载 storage.js（里面用 window.supabaseClient） -->
-<script src="storage.js"></script>
+    <!-- Supabase Client Library -->
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+
+    <!-- Storage abstraction (must come after Supabase) -->
+
+    <script src="storage.js"></script>
 
     <script src="common.js"></script>
 
@@ -1959,7 +1962,7 @@
 
         <header>
 
-            <h1>🥛 Room 251</h1>
+            <h1>🥛 Zhang Lab</h1>
 
             <p>Instrument Reservation System</p>
 
@@ -2017,7 +2020,7 @@
 
         <footer>
 
-            <p>&copy; 2025 Room 251 All rights reserved.</p>
+            <p>&copy; 2025 Zhang Lab. All rights reserved.</p>
 
         </footer>
 

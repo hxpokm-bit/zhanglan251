@@ -8,7 +8,7 @@
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Check Availability - Room 251</title>
+    <title>Check Availability - Zhang Lab</title>
 
     <style>
 
@@ -456,15 +456,17 @@
 
     </style>
 
+    <!-- Supabase Configuration -->
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="supabase-config.js"></script>
 
+    <!-- Supabase Client Library -->
 
-<script src="supabase-config.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 
+    <!-- Storage abstraction (must come after Supabase) -->
 
-<script src="storage.js"></script>
-
+    <script src="storage.js"></script>
 
     <script src="common.js"></script>
 
@@ -514,7 +516,14 @@
 
                 const urlParams = new URLSearchParams(window.location.search);
 
-                const instrument = urlParams.get('instrument');
+                let instrument = urlParams.get('instrument');
+                
+                // Decode URL-encoded instrument name and trim whitespace
+                if (instrument) {
+                    instrument = decodeURIComponent(instrument).trim();
+                    console.log('Raw instrument from URL:', urlParams.get('instrument'));
+                    console.log('Decoded and trimmed instrument:', instrument);
+                }
 
                 
 
@@ -570,7 +579,19 @@
 
                 console.log('All reservations:', reservations);
 
-                console.log('Reservations for instrument:', instrument, reservations.filter(r => r.instrument === instrument));
+                console.log('Looking for instrument:', instrument);
+
+                console.log('Instrument type:', typeof instrument, 'Length:', instrument?.length);
+
+                
+
+                // Debug: Log all unique instrument names in reservations
+
+                const allInstrumentNames = [...new Set(reservations.map(r => r.instrument).filter(Boolean))];
+
+                console.log('All instrument names in reservations:', allInstrumentNames);
+
+                console.log('Instrument name matches:', allInstrumentNames.map(name => ({ name, matches: name === instrument, trimmed: name?.trim() === instrument?.trim() })));
 
                 
 
@@ -588,7 +609,55 @@
 
                 // Filter reservations for this instrument and exclude expired ones
 
-                let instrumentReservations = reservations.filter(r => r.instrument === instrument);
+                // Use trimmed comparison to handle whitespace issues
+
+                const instrumentTrimmed = instrument ? instrument.trim() : '';
+
+                let instrumentReservations = reservations.filter(r => {
+
+                    const reservationInstrument = r.instrument ? String(r.instrument).trim() : '';
+
+                    const matches = reservationInstrument === instrumentTrimmed;
+
+                    if (!matches && reservationInstrument && instrumentTrimmed) {
+
+                        // Log near-matches for debugging
+
+                        if (reservationInstrument.toLowerCase().includes(instrumentTrimmed.toLowerCase()) || 
+
+                            instrumentTrimmed.toLowerCase().includes(reservationInstrument.toLowerCase())) {
+
+                            console.warn('Near-match found:', { 
+
+                                lookingFor: instrumentTrimmed, 
+
+                                found: reservationInstrument,
+
+                                reservation: r
+
+                            });
+
+                        }
+
+                    }
+
+                    return matches;
+
+                });
+
+                
+
+                console.log('Filtered reservations for instrument:', instrumentReservations.length, instrumentReservations);
+                
+                // If no reservations found, show diagnostic info
+                if (instrumentReservations.length === 0 && reservations.length > 0) {
+                    console.warn('⚠️ No reservations found for instrument:', instrument);
+                    console.warn('   Available instrument names in database:', allInstrumentNames);
+                    console.warn('   This might indicate a name mismatch. Check:');
+                    console.warn('   1. Instrument name in URL matches exactly with database');
+                    console.warn('   2. No extra whitespace or special characters');
+                    console.warn('   3. Case sensitivity (should match exactly)');
+                }
 
                 
 
@@ -696,7 +765,17 @@
 
                         endTime: r.endTime,
 
-                        allKeys: Object.keys(r)
+                        temperature: r.temperature,
+
+                        temperatureType: typeof r.temperature,
+
+                        purpose: r.purpose,
+
+                        purposeType: typeof r.purpose,
+
+                        allKeys: Object.keys(r),
+
+                        rawReservation: r
 
                     });
 
@@ -730,6 +809,32 @@
 
                     
 
+                    // Show diagnostic info if there are reservations but none match this instrument
+
+                    let diagnosticMessage = '';
+
+                    if (reservations.length > 0) {
+
+                        diagnosticMessage = `
+
+                            <div style="background: #fff3cd; border-left: 4px solid #ffc107; padding: 15px; margin: 20px 0; border-radius: 4px;">
+
+                                <strong>🔍 Diagnostic Info:</strong><br>
+
+                                Looking for: <code>${instrument}</code><br>
+
+                                Found ${reservations.length} total reservation(s) in database, but none match this instrument name.<br>
+
+                                <small style="color: #666;">Check browser console (F12) for detailed instrument names in database.</small>
+
+                            </div>
+
+                        `;
+
+                    }
+
+                    
+
                     document.getElementById('availability-container').innerHTML = `
 
                         <div class="empty-state">
@@ -737,6 +842,8 @@
                             <h3>No Reservations Found</h3>
 
                             <p>This instrument has no reservations yet. All time slots are available!</p>
+
+                            ${diagnosticMessage}
 
                             <a href="make-reservation.html?instrument=${encodeURIComponent(instrument)}" class="btn-primary">Make a Reservation</a>
 
@@ -922,6 +1029,10 @@
 
                                 console.log('Reservation name:', reservation.name, 'Type:', typeof reservation.name);
 
+                                console.log('Reservation temperature:', reservation.temperature, 'Type:', typeof reservation.temperature, 'Has value:', !!reservation.temperature);
+
+                                console.log('All reservation keys:', Object.keys(reservation));
+
                                 
 
                                 // Handle missing or empty names - check multiple ways
@@ -958,6 +1069,42 @@
 
                                 
 
+                                // Check if temperature exists and is not empty
+
+                                const hasTemperature = reservation.temperature !== undefined && 
+
+                                                       reservation.temperature !== null && 
+
+                                                       String(reservation.temperature).trim().length > 0;
+
+                                
+
+                                const temperatureDisplay = hasTemperature 
+
+                                    ? `<div class="time-slot-name" style="margin-top: 5px; font-weight: 600; color: #0066cc;">🌡️ Temperature: ${String(reservation.temperature).trim()}</div>` 
+
+                                    : '';
+
+                                
+
+                                // Check if purpose exists and is not empty
+
+                                const hasPurpose = reservation.purpose !== undefined && 
+
+                                                  reservation.purpose !== null && 
+
+                                                  String(reservation.purpose).trim().length > 0;
+
+                                
+
+                                const purposeDisplay = hasPurpose 
+
+                                    ? `<div class="time-slot-name" style="margin-top: 5px; font-style: italic;">Purpose: ${String(reservation.purpose).trim()}</div>` 
+
+                                    : '';
+
+                                
+
                                 return `
 
                                 <div class="time-slot" ${!hasName ? 'style="border-left-color: #ffc107;"' : ''}>
@@ -974,9 +1121,9 @@
 
                                         </div>
 
-                                        ${reservation.temperature ? `<div class="time-slot-name" style="margin-top: 5px;">Temperature: ${reservation.temperature}</div>` : ''}
+                                        ${temperatureDisplay}
 
-                                        ${reservation.purpose ? `<div class="time-slot-name" style="margin-top: 5px; font-style: italic;">Purpose: ${reservation.purpose}</div>` : ''}
+                                        ${purposeDisplay}
 
                                         ${!hasName ? `<div class="time-slot-name" style="margin-top: 5px; font-size: 0.85em; color: #666;">Reservation ID: ${reservation.id || 'N/A'}</div>` : ''}
 
@@ -1048,7 +1195,7 @@
 
         <header>
 
-            <h1>🥛 Room 251</h1>
+            <h1>🥛 Zhang Lab</h1>
 
             <p>Instrument Reservation System</p>
 
@@ -1108,7 +1255,7 @@
 
         <footer>
 
-            <p>&copy; 2025 Room 251 All rights reserved.</p>
+            <p>&copy; 2025 Zhang Lab. All rights reserved.</p>
 
         </footer>
 

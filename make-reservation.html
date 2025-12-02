@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Make Reservation - Room 251</title>
+    <title>Make Reservation - Zhang Lab</title>
     <style>
         * {
             margin: 0;
@@ -176,16 +176,121 @@
             border-top: 2px solid #e9ecef;
         }
         
-
+        /* Temperature Modal Styles */
+        .temperature-modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+        
+        .temperature-modal.show {
+            display: flex;
+            opacity: 1;
+        }
+        
+        .temperature-modal-content {
+            background-color: #ffffff;
+            margin: auto;
+            padding: 40px;
+            border: 2px solid #000000;
+            width: 90%;
+            max-width: 500px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            text-align: center;
+            transform: translateY(-20px);
+            transition: transform 0.3s ease-in-out;
+        }
+        
+        .temperature-modal.show .temperature-modal-content {
+            transform: translateY(0);
+        }
+        
+        .temperature-modal-content h3 {
+            color: #000000;
+            font-size: 1.8em;
+            margin-bottom: 20px;
+            font-weight: 700;
+        }
+        
+        .temperature-modal-content p {
+            color: #333;
+            margin-bottom: 25px;
+            font-size: 1.1em;
+        }
+        
+        .temperature-modal-content select {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 1.2em;
+            font-family: inherit;
+            margin-bottom: 25px;
+        }
+        
+        .temperature-modal-content select:focus {
+            outline: none;
+            border-color: #000000;
+            box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.1);
+        }
+        
+        .temperature-modal-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+        }
+        
+        .temperature-modal-buttons button {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 4px;
+            font-size: 1.1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .temperature-modal-confirm {
+            background: #000000;
+            color: white;
+        }
+        
+        .temperature-modal-confirm:hover {
+            background: #333333;
+        }
+        
+        .temperature-modal-cancel {
+            background: #6c757d;
+            color: white;
+        }
+        
+        .temperature-modal-cancel:hover {
+            background: #5a6268;
+        }
+        
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
     <!-- Supabase Configuration -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-
-<!-- 2. 再加载你的 Supabase 配置（这里用 supabase.createClient） -->
-<script src="supabase-config.js"></script>
-
-<!-- 3. 最后加载 storage.js（这里用 window.supabaseClient） -->
-<script src="storage.js"></script>
+    <script src="supabase-config.js"></script>
+    <!-- Supabase Client Library -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <!-- Storage abstraction (must come after Supabase) -->
+    <script src="storage.js"></script>
     <script>
         // Check cloud database connection on page load
         window.addEventListener('DOMContentLoaded', async function() {
@@ -233,6 +338,54 @@
             return `${year}-${month}-${day}`;
         }
         
+        // Helper function to get current time in Central Time Zone (US)
+        // Returns an object with { hours, minutes } in 24-hour format
+        function getCentralTime() {
+            const now = new Date();
+            // Convert to Central Time using Intl.DateTimeFormat
+            const formatter = new Intl.DateTimeFormat('en-US', {
+                timeZone: 'America/Chicago',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false
+            });
+            const parts = formatter.formatToParts(now);
+            const hours = parseInt(parts.find(part => part.type === 'hour').value);
+            const minutes = parseInt(parts.find(part => part.type === 'minute').value);
+            return { hours, minutes };
+        }
+        
+        // Helper function to round up to next 10-minute interval
+        // If current time is 10:52 PM, round up to 11:00 PM (23:00)
+        // If current time is 10:23 PM, round up to 10:30 PM (22:30)
+        // If current time is 10:15 PM, round up to 10:20 PM (22:20)
+        function roundUpToNext10Min(hours, minutes) {
+            let roundedHours = hours;
+            let roundedMinutes = minutes;
+            
+            // Round up to next 10-minute interval: 0, 10, 20, 30, 40, 50
+            if (minutes === 0) {
+                // Already at a valid interval
+                roundedMinutes = 0;
+            } else if (minutes > 0 && minutes <= 10) {
+                roundedMinutes = 10;
+            } else if (minutes > 10 && minutes <= 20) {
+                roundedMinutes = 20;
+            } else if (minutes > 20 && minutes <= 30) {
+                roundedMinutes = 30;
+            } else if (minutes > 30 && minutes <= 40) {
+                roundedMinutes = 40;
+            } else if (minutes > 40 && minutes <= 50) {
+                roundedMinutes = 50;
+            } else if (minutes > 50) {
+                // Round up to next hour
+                roundedMinutes = 0;
+                roundedHours = (hours + 1) % 24;
+            }
+            
+            return { hours: roundedHours, minutes: roundedMinutes };
+        }
+        
         window.onload = function() {
             const urlParams = new URLSearchParams(window.location.search);
             const instrument = urlParams.get('instrument');
@@ -247,7 +400,101 @@
             // Ensure the min attribute is properly set
             dateInput.min = today;
             
- 
+            // Populate modal temperature dropdown (30°C to 100°C)
+            const modalTemperatureSelect = document.getElementById('modalTemperatureSelect');
+            for (let i = 30; i <= 100; i++) {
+                const option = document.createElement('option');
+                option.value = i;
+                option.textContent = i + '°C';
+                modalTemperatureSelect.appendChild(option);
+            }
+            
+            // Handle temperature modal when water bath is selected
+            const instrumentSelect = document.getElementById('instrument');
+            const temperatureField = document.getElementById('temperature');
+            let pendingInstrumentSelection = null;
+            
+            window.showTemperatureModal = function(instrumentName) {
+                const modal = document.getElementById('temperatureModal');
+                const modalInstrumentName = document.getElementById('modalInstrumentName');
+                modalInstrumentName.textContent = `Selected: ${instrumentName}`;
+                modalTemperatureSelect.value = temperatureField.value ? temperatureField.value.replace('°C', '') : ''; // Preselect if already chosen
+                modal.classList.add('show');
+                modalTemperatureSelect.focus();
+            };
+            
+            function closeTemperatureModal() {
+                const modal = document.getElementById('temperatureModal');
+                modal.classList.remove('show');
+            }
+            
+            window.confirmTemperature = function() {
+                const selectedTemp = modalTemperatureSelect.value;
+                if (!selectedTemp) {
+                    alert('Please select a temperature (30°C to 100°C).');
+                    modalTemperatureSelect.focus();
+                    return;
+                }
+                
+                // Store the selected temperature
+                temperatureField.value = selectedTemp + '°C';
+                
+                // Confirm the instrument selection
+                if (pendingInstrumentSelection) {
+                    instrumentSelect.value = pendingInstrumentSelection;
+                    pendingInstrumentSelection = null;
+                }
+                
+                closeTemperatureModal();
+            };
+            
+            window.cancelTemperature = function() {
+                // Clear the instrument selection if user cancels
+                if (pendingInstrumentSelection) {
+                    instrumentSelect.value = '';
+                    temperatureField.value = '';
+                    pendingInstrumentSelection = null;
+                }
+                closeTemperatureModal();
+            };
+            
+            // Handle instrument selection change
+            instrumentSelect.addEventListener('change', function() {
+                const selectedInstrument = this.value;
+                const isWaterBath = selectedInstrument === 'Chem-Grade Water Bath' || selectedInstrument === 'Food-Grade Water Bath';
+                
+                if (isWaterBath) {
+                    // Always show modal when water bath is selected (allows changing temperature)
+                    pendingInstrumentSelection = selectedInstrument;
+                    window.showTemperatureModal(selectedInstrument);
+                    // Temporarily clear the selection until temperature is confirmed
+                    this.value = '';
+                } else {
+                    // Clear temperature for non-water bath instruments
+                    temperatureField.value = '';
+                }
+            });
+            
+            // Close modal when clicking outside
+            document.getElementById('temperatureModal').addEventListener('click', function(event) {
+                if (event.target === this) {
+                    cancelTemperature();
+                }
+            });
+            
+            // Close modal with Escape key, confirm with Enter key
+            document.addEventListener('keydown', function(event) {
+                const modal = document.getElementById('temperatureModal');
+                if (modal.classList.contains('show')) {
+                    if (event.key === 'Escape') {
+                        cancelTemperature();
+                    } else if (event.key === 'Enter' && document.activeElement === modalTemperatureSelect) {
+                        event.preventDefault();
+                        confirmTemperature();
+                    }
+                }
+            });
+            
             // Populate hour dropdowns (0-23)
             const startHourSelect = document.getElementById('startTimeHour');
             const endHourSelect = document.getElementById('endTimeHour');
@@ -257,12 +504,23 @@
                 endHourSelect.innerHTML += `<option value="${hour}">${hour}</option>`;
             }
             
-            // Function to update time options (no time limitations - only end time must be after start time)
+            // Function to update time options
+            // Restricts times based on current Central Time if date is today
             function updateTimeOptions() {
                 const startHourSelect = document.getElementById('startTimeHour');
                 const startMinuteSelect = document.getElementById('startTimeMinute');
                 const endHourSelect = document.getElementById('endTimeHour');
                 const endMinuteSelect = document.getElementById('endTimeMinute');
+                const dateInput = document.getElementById('date');
+                const selectedDate = dateInput.value;
+                
+                // Get today's date and current time in Central Time
+                const todayString = getCentralDateString();
+                const currentTime = getCentralTime();
+                const isToday = selectedDate === todayString;
+                
+                // Round up current time to next 10-minute interval
+                const minTime = isToday ? roundUpToNext10Min(currentTime.hours, currentTime.minutes) : null;
                 
                 // Enable all options first
                 [startHourSelect, startMinuteSelect, endHourSelect, endMinuteSelect].forEach(select => {
@@ -274,7 +532,64 @@
                     });
                 });
                 
-                // Only restriction: end time must be after start time
+                // If today, disable past time slots
+                if (isToday && minTime) {
+                    const selectedStartHour = startHourSelect.value;
+                    const selectedStartMinute = startMinuteSelect.value;
+                    const minHourStr = String(minTime.hours).padStart(2, '0');
+                    const minHourNum = minTime.hours;
+                    const minMinuteNum = minTime.minutes;
+                    
+                    // Disable start hour options before minimum hour
+                    Array.from(startHourSelect.options).forEach(option => {
+                        if (option.value !== '') {
+                            const hour = parseInt(option.value);
+                            // Disable all hours strictly before the minimum hour
+                            if (hour < minHourNum) {
+                                option.disabled = true;
+                                option.style.color = '#999';
+                            } else {
+                                // Re-enable hours that are at or after minimum (in case they were disabled before)
+                                option.disabled = false;
+                                option.style.color = '';
+                            }
+                        }
+                    });
+                    
+                    // If a start hour is selected but it's before the minimum, clear it
+                    if (selectedStartHour && parseInt(selectedStartHour) < minHourNum) {
+                        startHourSelect.value = '';
+                        startMinuteSelect.value = '';
+                        document.getElementById('startTime').value = '';
+                    }
+                    
+                    // Disable start minute options for the minimum hour that are before minimum minute
+                    // This applies when the minimum hour is selected
+                    if (selectedStartHour === minHourStr) {
+                        Array.from(startMinuteSelect.options).forEach(option => {
+                            if (option.value !== '') {
+                                const minute = parseInt(option.value);
+                                // Disable minutes that are strictly before the minimum minute
+                                if (minute < minMinuteNum) {
+                                    option.disabled = true;
+                                    option.style.color = '#999';
+                                } else {
+                                    // Re-enable minutes that are at or after minimum
+                                    option.disabled = false;
+                                    option.style.color = '';
+                                }
+                            }
+                        });
+                        
+                        // If a start minute is selected but it's before the minimum, clear it
+                        if (selectedStartMinute && parseInt(selectedStartMinute) < minMinuteNum) {
+                            startMinuteSelect.value = '';
+                            document.getElementById('startTime').value = '';
+                        }
+                    }
+                }
+                
+                // Restriction: end time must be after start time
                 const selectedStartTime = document.getElementById('startTime').value;
                 if (selectedStartTime) {
                     const [startH, startM] = selectedStartTime.split(':').map(Number);
@@ -312,6 +627,17 @@
                             }
                         });
                     }
+                } else if (isToday && minTime) {
+                    // If no start time selected yet, but it's today, also restrict end time
+                    Array.from(endHourSelect.options).forEach(option => {
+                        if (option.value !== '') {
+                            const hour = parseInt(option.value);
+                            if (hour < minTime.hours) {
+                                option.disabled = true;
+                                option.style.color = '#999';
+                            }
+                        }
+                    });
                 }
             }
             
@@ -330,6 +656,8 @@
             
             // Add event listeners for time dropdowns
             document.getElementById('startTimeHour').addEventListener('change', function() {
+                // Clear start time when hour changes to force re-validation
+                document.getElementById('startTime').value = '';
                 updateTimeOptions(); // Update options when hour changes
                 updateTimeInput(this, document.getElementById('startTimeMinute'), document.getElementById('startTime'));
             });
@@ -396,10 +724,11 @@
             updateTimeOptions();
         };
         
-        function isValid30MinInterval(time) {
+        function isValid10MinInterval(time) {
             if (!time) return false;
             const [hours, minutes] = time.split(':').map(Number);
-            return minutes === 0 || minutes === 30;
+            // Valid intervals: 0, 10, 20, 30, 40, 50
+            return minutes === 0 || minutes === 10 || minutes === 20 || minutes === 30 || minutes === 40 || minutes === 50;
         }
         
         function validateDateTime() {
@@ -411,7 +740,7 @@
             const startTime = startTimeInput.value;
             const endTime = endTimeInput.value;
             
-            // Times are already validated to be 30-minute intervals by the dropdown
+            // Times are already validated to be 10-minute intervals by the dropdown
             
             if (!selectedDate || !startTime || !endTime) {
                 return;
@@ -430,9 +759,29 @@
                 dateInput.setCustomValidity('');
             }
             
-            // No time limitations - clear any time validation
-            startTimeInput.setCustomValidity('');
-            if (endTimeInput) endTimeInput.setCustomValidity('');
+            // Check if date is today - if so, validate times are not in the past
+            if (selectedDate === todayString) {
+                const currentTime = getCentralTime();
+                const minTime = roundUpToNext30Min(currentTime.hours, currentTime.minutes);
+                
+                if (startTime) {
+                    const [startH, startM] = startTime.split(':').map(Number);
+                    const startMinutes = startH * 60 + startM;
+                    const minMinutes = minTime.hours * 60 + minTime.minutes;
+                    
+                    if (startMinutes < minMinutes) {
+                        startTimeInput.setCustomValidity(`Start time must be at or after ${String(minTime.hours).padStart(2, '0')}:${String(minTime.minutes).padStart(2, '0')} (current time in Central Time)`);
+                        startTimeInput.reportValidity();
+                        return;
+                    } else {
+                        startTimeInput.setCustomValidity('');
+                    }
+                }
+            } else {
+                // Not today, clear time validation
+                startTimeInput.setCustomValidity('');
+                if (endTimeInput) endTimeInput.setCustomValidity('');
+            }
             
             // Check if end time is after start time
             if (startTime && endTime) {
@@ -475,8 +824,9 @@
             
             const trimmedName = name.trim();
             
-            // Get today's date in Central Time Zone
+            // Get today's date and current time in Central Time Zone
             const todayString = getCentralDateString();
+            const currentTime = getCentralTime();
             
             // Check if date is in the past (compare as strings)
             // Allow today and future dates, block only past dates
@@ -485,14 +835,28 @@
                 return;
             }
             
-            // Validate 30-minute intervals
-            if (!isValid30MinInterval(startTime)) {
-                alert('Start time must be in 30-minute intervals (e.g., 6:00, 6:30, 7:00).');
+            // If date is today, validate that start time is not in the past
+            if (date === todayString) {
+                const minTime = roundUpToNext10Min(currentTime.hours, currentTime.minutes);
+                const [startH, startM] = startTime.split(':').map(Number);
+                const startMinutes = startH * 60 + startM;
+                const minMinutes = minTime.hours * 60 + minTime.minutes;
+                
+                if (startMinutes < minMinutes) {
+                    const minTimeStr = `${String(minTime.hours).padStart(2, '0')}:${String(minTime.minutes).padStart(2, '0')}`;
+                    alert(`Cannot make reservations for past times. The current time is ${String(currentTime.hours).padStart(2, '0')}:${String(currentTime.minutes).padStart(2, '0')} (Central Time). Please select a start time at or after ${minTimeStr}.`);
+                    return;
+                }
+            }
+            
+            // Validate 10-minute intervals
+            if (!isValid10MinInterval(startTime)) {
+                alert('Start time must be in 10-minute intervals (e.g., 6:00, 6:10, 6:20, 6:30, 6:40, 6:50).');
                 return;
             }
             
-            if (!isValid30MinInterval(endTime)) {
-                alert('End time must be in 30-minute intervals (e.g., 6:00, 6:30, 7:00).');
+            if (!isValid10MinInterval(endTime)) {
+                alert('End time must be in 10-minute intervals (e.g., 6:00, 6:10, 6:20, 6:30, 6:40, 6:50).');
                 return;
             }
             
@@ -620,7 +984,7 @@
 <body>
     <div class="container">
         <header>
-            <h1>🥛 Room 251</h1>
+            <h1>🥛 Zhang Lab</h1>
             <p>Instrument Reservation System</p>
         </header>
         
@@ -654,13 +1018,12 @@
                     <label for="instrument">Select Instrument *</label>
                     <select id="instrument" name="instrument" required>
                         <option value="">-- Select an instrument --</option>
-                        <optgroup label="Analysis">
-                           
-                            <option value="Analysis">Agilent HPLC 1260 infintiy</option>
-                            <option value="Analysis">Agilent GC-FID 7890B</option>
-                                                </optgroup>
-                                            </optgroup>
-
+                        <optgroup label="Particle Analysis">
+                            <option value="Analysis">Analysis</option>
+                            <option value="Agilent HPLC 1260 infinity">Agilent HPLC 1260 infinity</option>
+                            <option value="Agilent GC-FID 7890B">Agilent GC-FID 7890B</option>
+                     
+                        </optgroup>
                     </select>
                 </div>
                 
@@ -687,7 +1050,11 @@
                             <select id="startTimeMinute" required style="flex: 1; padding: 12px; border: 2px solid #e9ecef; border-radius: 4px; font-size: 1em;">
                                 <option value="">Minute</option>
                                 <option value="00">00</option>
+                                <option value="10">10</option>
+                                <option value="20">20</option>
                                 <option value="30">30</option>
+                                <option value="40">40</option>
+                                <option value="50">50</option>
                             </select>
                         </div>
                         <input type="hidden" id="startTime" name="startTime" required>
@@ -703,7 +1070,11 @@
                             <select id="endTimeMinute" required style="flex: 1; padding: 12px; border: 2px solid #e9ecef; border-radius: 4px; font-size: 1em;">
                                 <option value="">Minute</option>
                                 <option value="00">00</option>
+                                <option value="10">10</option>
+                                <option value="20">20</option>
                                 <option value="30">30</option>
+                                <option value="40">40</option>
+                                <option value="50">50</option>
                             </select>
                         </div>
                         <input type="hidden" id="endTime" name="endTime" required>
@@ -721,7 +1092,7 @@
         </main>
         
         <footer>
-            <p>&copy; 2025 Room 251 All rights reserved.</p>
+            <p>&copy; 2025 Zhang Lab. All rights reserved.</p>
         </footer>
     </div>
     
